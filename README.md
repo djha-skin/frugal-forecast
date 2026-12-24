@@ -38,3 +38,18 @@ FRUGAL_THREADS=1 nice -n 15 python3 evolve_sunspots.py --run results/solar-evolu
 This intentionally small, sunspot-only experiment searches sparse recurrent connectivity and inherited weights. Offspring can add/remove hidden nodes, toggle directed recurrent edges (including self-loops and cycles through time), or perturb weights. Every offspring undergoes masked backpropagation through the same 24-month windows before its 12-month development RMSE is scored. Training-loss plateau detection approximates convergence under a finite per-child epoch budget; this is not a proof of steady-state convergence. Surviving parents retain their learned weights; the next offspring begins from a mutated copy with fresh optimizer moments. Tournament selection and elitism keep the best model across generations. This is inspired by [NEAT](https://doi.org/10.1162/106365602320169811) and [EXAMM weight inheritance](https://arxiv.org/abs/2009.09644), not a full implementation of either.
 
 The hard population and hidden-width bounds limit memory; training is sequential. A complete generation atomically checkpoints the population, RNG and real progress history. Repeating a command with the same structural and training settings resumes from the last complete generation; a partially completed generation after interruption is replayed. The time budget is checked at generation boundaries, so allow enough time for one generation. All metrics are development scores, not independent generalization evidence. Repeated selection can overfit development data; a later evaluation must use a genuinely untouched holdout, not the exposed pilot test.
+
+### Plateau-sensitive growth and denser solar observations
+
+```sh
+# Same monthly dataset and original evolutionary champion (local checkpoint only).
+FRUGAL_THREADS=1 python3 growth_sunspots.py --dataset monthly --run results/growth-monthly \
+  --seed-checkpoint results/solar-evolution/checkpoint.json --seconds 7200
+# Denser forecast origins from the daily public archive.
+curl -fL -o data/sunspots-daily.csv https://www.sidc.be/SILSO/DATA/SN_d_tot_V2.0.csv
+FRUGAL_THREADS=1 python3 growth_sunspots.py --dataset weekly --run results/growth-weekly --seconds 14400
+```
+
+Selection tracks the exponentially weighted moving average (EWMA, alpha=0.1) of the lowest raw development RMSE. Once the relative EWMA gap is below 0.1% and at least 15 generations have passed without a 0.1% improvement, a bounded bonus ramps up for larger parameter counts, reaching at most 20% of the champion's raw error multiplied by normalized log parameter count. One slot always retains the unpenalized champion; other slots favor bonus-adjusted scores and distinct wiring. Raw error and selection bonus are reported separately. The reward is experimental, not evidence that larger models generalize better.
+
+The weekly experiment uses only WDC-SILSO daily total sunspot observations through 2013, with origins seven days apart. Each input comprises 24 causal, disjoint trailing 30-day means; the target is the trailing 30-day mean ending 365 days after the origin. Require at least 25 observed days per mean; negative missing observations are excluded. Split by target end (pre-2000 training, 2000–2013 development), standardize from training inputs; all later observations are excluded. This produces more overlapping examples, not independent solar cycles, and its scores are not directly comparable with calendar-month forecasts. It prints ridge and persistence baselines on the same development origins. Data credit: WDC-SILSO, Royal Observatory of Belgium, Brussels, DOI 10.24414/qnza-ac80, CC BY-NC 4.0. Do not tune on held-out post-2013 data.
