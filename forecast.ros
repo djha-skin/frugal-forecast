@@ -1,0 +1,18 @@
+#!/bin/sh
+#|-*- mode:lisp -*-|#
+#|
+exec ros -L sbcl/system +Q -- "$0" "$@"
+|#
+(require :asdf)
+;; Honor user Roswell init when present, then make project dependency resolution explicit.
+(let ((runtime (merge-pathnames ".local/share/ocicl/ocicl-runtime.lisp" (user-homedir-pathname))))
+  (unless (find-package :ocicl-runtime)
+    (unless (probe-file runtime) (error "OCICL runtime missing: run ocicl setup"))
+    (load runtime)))
+(setf asdf:*central-registry* (list (uiop:getcwd)))
+(asdf:initialize-source-registry (list :source-registry (list :directory (uiop:getcwd)) :ignore-inherited-configuration))
+(setf ocicl-runtime:*local-only* t
+      ocicl-runtime:*download* nil)
+(asdf:load-system "frugal-forecast")
+(defun main (&rest arguments)
+  (frugal-forecast:main arguments))

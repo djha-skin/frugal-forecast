@@ -1,6 +1,67 @@
 # Frugal Forecast
 A Raspberry Pi benchmark for historical scientific time-series prediction, not a general-purpose language model. The first task is direct rolling forecasts of monthly sunspot counts at 1 and 12 month horizons, against classical baselines. No claim of operational space-weather forecasting.
 
+## Common Lisp implementation
+
+An alternative CPU-only implementation uses Roswell, system SBCL, ASDF, and
+[OCICL](https://github.com/ocicl/ocicl) with [Lisp-Stat](https://lisp-stat.dev/)
+for numerical statistics. The CLI loads the standalone Statistics and Num-Utils
+components of Lisp-Stat; the ASDF system `frugal-forecast/workbench` also
+loads the full interactive Lisp-Stat environment. This avoids unrelated HTTP/CSV
+and workbench initialization in the long-running learner. The recurrent graph and masked backpropagation use
+specialized `double-float` arrays and explicit loops so the hobbyist can
+inspect every parameter and training step. No NumPy, GPU, or transformer is
+needed by the Lisp implementation. The original Python version remains in this
+repository for comparison and for reading the historical Python checkpoints.
+
+From the repository directory, install Roswell, SBCL, OCICL (with `ocicl setup`),
+a C toolchain if using the full workbench (Lisp-Stat's Cephes dependency builds a small C library), and
+`flock` / `sha256sum` (Linux utilities). Restore the project-local pinned
+dependencies and download the data:
+
+```sh
+ocicl install
+mkdir -p data
+curl -fL -o data/sunspots.csv https://www.sidc.be/SILSO/DATA/SN_m_tot_V2.0.csv
+curl -fL -o data/sunspots-daily.csv https://www.sidc.be/SILSO/DATA/SN_d_tot_V2.0.csv
+./run-forecast test
+./run-forecast baselines --dataset monthly --horizon 12
+./run-forecast baselines --dataset weekly
+```
+
+The launcher uses Roswell's `sbcl/system` and disables Quicklisp,
+honors the normal Roswell init file, and explicitly configures the local
+OCICL manifest. Do not change the global dotfiles for this project. Cold
+Lisp-Stat compilation can be slower than subsequent invocations.
+
+```sh
+nice -n 15 ./run-forecast fixed --dataset monthly --horizon 12   --run results/lisp-rnn-8-seed7 --seed 7 --width 8 --epochs 1000 --seconds 3600
+nice -n 15 ./run-forecast evolve --dataset weekly --run results/lisp-evolution   --population 4 --max-width 16 --epochs 60 --patience 15 --growth-patience 15   --generations 100 --seconds 3600
+```
+
+Repeat the exact command to resume; epochs/generations and seconds are additional
+budgets. Fixed runs save the optimizer and PRNG state, weights and best-so-far
+champion after each epoch. Evolution saves the completed generation, inherited
+learned recurrent graph, PRNG state, raw-RMSE champion and EWMA plateau growth
+bonus. Set `--growth-patience 0` for no growth bonus. A partial generation is
+replayed on restart. The wrapper obtains an advisory `flock` lock for the run and
+checkpoint/progress S-expressions are replaced atomically on completion of
+each epoch or generation. Read them with `*read-eval* = NIL`. The Lisp checkpoint
+format is intentionally independent of Python's NPZ/JSON and the RNG is
+deterministic but not NumPy's RNG. Training never scores held-out targets.
+
+The Lisp default excludes development origins earlier than the training-target
+cutoff; this corrects the overlapping-origin problem in the original exploratory
+benchmark (for direct legacy parity use `--legacy-split yes`). Daily observations
+produce the same causal weekly windows as the Python version. Ridge hyperparameters
+are selected on the development targets and no held-out performance is claimed.
+The first Lisp port covers the fixed recurrent learner, sparse Lamarckian
+evolution with plateau-sensitive growth, monthly/weekly preprocessing, and
+persistence/seasonal/ridge baselines. The Python code retains the original
+reservoir benchmark, dedicated 150–200-parameter frozen-parent lineage experiment,
+and historical report format until those are ported separately. This is not a
+full NEAT implementation.
+
 ## The hobbyist ratchet
 
 Inspired by Daniel Haskin's [The Open Source Ratchet](https://blog.djhaskin.com/blog/the-open-source-ratche/): when commercial deadlines favor large bursts of compute, a hobbyist can let inexpensive hardware work steadily for days or weeks. Frugal Forecast explores what small scientific predictors can learn if throughput is scarce but elapsed time is plentiful.

@@ -1,0 +1,15 @@
+#!/bin/sh
+# Project-local wrapper; one writer per run, released automatically on exit.
+set -eu
+cd -- "$(dirname -- "$0")"
+run=
+previous=
+for arg in "$@"; do
+    if [ "$previous" = "--run" ]; then run=$arg; fi
+    previous=$arg
+done
+if [ -n "$run" ]; then
+    mkdir -p -- "$run"
+    exec flock -n -F -- "$run/lock" ./forecast.ros "$@"
+fi
+exec ./forecast.ros "$@"
