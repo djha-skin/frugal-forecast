@@ -104,3 +104,5 @@ usocket-server, ghcr.io/ocicl/usocket@sha256:fd796cb1e7dd4f9ef64242c46c16164b234
 usocket-test, ghcr.io/ocicl/usocket@sha256:fd796cb1e7dd4f9ef64242c46c16164b2349a5dd8fb7945dd30e21e20b302376, usocket-0.9.0/usocket-test.asd
 xsubseq, ghcr.io/ocicl/xsubseq@sha256:7605d14f7cc7fd2f63190ad81fe7bd65daef105d6728ee6bb59baef49da2aa51, xsubseq-20240503-5ce430b/xsubseq.asd
 xsubseq-test, ghcr.io/ocicl/xsubseq@sha256:7605d14f7cc7fd2f63190ad81fe7bd65daef105d6728ee6bb59baef49da2aa51, xsubseq-20240503-5ce430b/xsubseq-test.asd
+yason, ghcr.io/ocicl/yason@sha256:21f5c724b9d0a6a3ad25d321164dc293f1d8026dc8043f817151257dea0b6026, yason-20261019-ea16bc5/yason.asd
+yason-tests, ghcr.io/ocicl/yason@sha256:21f5c724b9d0a6a3ad25d321164dc293f1d8026dc8043f817151257dea0b6026, yason-20261019-ea16bc5/yason-tests.asd

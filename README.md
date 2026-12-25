@@ -55,12 +55,70 @@ cutoff; this corrects the overlapping-origin problem in the original exploratory
 benchmark (for direct legacy parity use `--legacy-split yes`). Daily observations
 produce the same causal weekly windows as the Python version. Ridge hyperparameters
 are selected on the development targets and no held-out performance is claimed.
-The first Lisp port covers the fixed recurrent learner, sparse Lamarckian
-evolution with plateau-sensitive growth, monthly/weekly preprocessing, and
-persistence/seasonal/ridge baselines. The Python code retains the original
-reservoir benchmark, dedicated 150–200-parameter frozen-parent lineage experiment,
-and historical report format until those are ported separately. This is not a
+The Lisp implementation covers the fixed recurrent learner, sparse Lamarckian
+evolution with plateau-sensitive growth, monthly/weekly preprocessing,
+persistence/seasonal/ridge and echo-state reservoir baselines, and the
+dedicated 150–200-parameter frozen-parent lineage. The original Python
+benchmark and historical result formats remain as references. This is not a
 full NEAT implementation.
+
+### Echo-state network (Lisp)
+
+```sh
+nice -n 15 ./run-forecast reservoir --dataset monthly --horizon 1 --width 64 --seed 7
+nice -n 15 ./run-forecast reservoir --dataset monthly --horizon 12 --width 64 --seed 7
+```
+
+The reservoir matches the original architecture: 15% sparse Gaussian recurrent
+weights scaled by their spectral radius (0.85 with a 0.01 floor), uniform
+input/bias weights, 0.3 leaky updates over the same causal 24-value input window,
+zero internal state at each origin, and a ridge readout (66 trained coefficients
+for 64 reservoir units, including the intercept and latest input; 4,224 fixed
+weights). The readout chooses alpha on normalized development error and reports
+clipped raw-unit RMSE. Initialization uses the Lisp PRNG and therefore produces
+different individual weights from NumPy's identical-seed runs.
+
+The optional ESN uses the standard native LAPACKE eigensolver through SBCL FFI.
+Install `liblapacke` or OpenBLAS with `LAPACKE_dgeev` (already available on the
+tested laptop), or specify `FRUGAL_LAPACK_LIBRARY=/path/to/liblapacke.so`.
+The wrapper pins BLAS/OpenMP threads to one. There is no LAPACK dependency for
+the fixed or evolved recurrent learners. Native library presence is verified
+only when the reservoir is invoked; the optional eigensolver test is explicitly
+skipped when it is not installed.
+
+### Dedicated frozen-parent lineage (Lisp)
+
+```sh
+# A champion from the weekly Lisp evolution command above:
+nice -n 15 ./run-forecast lineage --source results/lisp-evolution/checkpoint.sexp \
+  --run results/lisp-large-lineage --population 4 --epochs 180 --patience 40 \
+  --trials 1000 --seconds 3600
+
+# Or import a frozen champion from the existing Python weekly checkpoint:
+nice -n 15 ./run-forecast lineage --source results/growth-weekly/checkpoint.json \
+  --run results/lisp-large-lineage-from-python --seconds 3600
+```
+
+The standalone lineage always uses strict weekly data and verifies the source's
+dataset and raw SILSO SHA-256 before importing. Both Lisp S-expression and
+Python JSON champions are supported; the Python import uses the local OCICL
+Yason parser, not a Python runtime. The source file hash is part of the run
+configuration, so do not overwrite the frozen checkpoint if planning to resume.
+The first three 16-unit candidates expand the frozen parent to exactly 150, 175
+and 200 active parameters. Newly connected nodes cannot affect the old network
+or readout initially, giving numerically identical predictions. If a source
+already has too many edges to achieve unchanged predictions in the smallest
+candidate it is rejected rather than silently cut. Later trials explore
+bounded mutations, fresh random graphs and periodic disruptive rewiring; raw
+error and distinct wiring select survivors. The frozen model is scored but
+never retrained. Every completed candidate atomically checkpoints the
+population, training epoch count, source hash, development scores and PRNG.
+Partial candidates are replayed. The same command resumes additional trials.
+
+All results are development scores. The original exposed test split is not used
+by continual training or these development baseline commands. The historical
+Python reservoir and lineage implementations remain available for checking
+algorithmic behavior, not for tuning the previous test data.
 
 ## The hobbyist ratchet
 

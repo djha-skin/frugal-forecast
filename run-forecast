@@ -1,6 +1,8 @@
 #!/bin/sh
 # Project-local wrapper; one writer per run, released automatically on exit.
 set -eu
+# LAPACK is used only by the optional reservoir. Keep native BLAS single-threaded.
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 cd -- "$(dirname -- "$0")"
 run=
 previous=

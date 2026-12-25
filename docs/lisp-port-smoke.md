@@ -60,5 +60,44 @@ checkpoint equivalence, daily/monthly split counts plus comparison against
 independently calculated Python baselines.
 
 No Raspberry Pi deployment or overnight training has been launched. The
-original old Python reservoir and dedicated larger-lineage scripts remain
-reference implementations; this port covers the core fixed/evolved learners.
+original Python reservoir and dedicated larger-lineage scripts remained
+reference-only in this initial smoke pass; the follow-up below covers them.
+
+## Follow-up: reservoir and frozen-parent lineage
+
+The remaining variants were ported and tested on the same laptop, single
+low-priority CPU. The expanded suite now passes all eight test groups. The
+hand-calculated reservoir recurrence, state reset, real and complex eigenvalues
+and initialized spectral radius 0.85 were verified. The frozen-source tests
+check that disabled recurrent edges stay zero, transplanting to 150/175/200
+parameters leaves the source prediction untouched, 100 structural/weight
+mutations stay within bounds, and legacy JSON and Lisp source formats agree.
+A synthetic full six-trial lineage matches a resumed 2+4-trial run exactly,
+including expansion, fresh candidate, mutation and disruptive rewiring.
+
+Short development-only real-data smoke runs:
+
+| Experiment | Result | Elapsed | Peak RSS |
+|---|---|---:|---:|
+| Monthly legacy ESN, horizon 1, width 64, seed 7 | dev RMSE 20.958911; ridge alpha 0.1, 66 trainable and 4,224 fixed weights | 27.21 s | 114.8 MiB |
+| Strict weekly source, population 2, 1 epoch per child, generation 1 | frozen parent RMSE 34.232340, 34 params | 4.43 s | 107.8 MiB |
+| Strict weekly 150/175/200-param lineage, trials 1–3, 1 epoch each | best larger candidate 35.540137 (150 params) | 13.00 s | 112.1 MiB |
+| Resume lineage trial 4 (fresh 169 params) | 35.604262; best remains 35.540137 (150 params) | 6.75 s | 112.3 MiB |
+
+The frozen parent (34.232340) and ridge alpha=1 (33.566364) were scored on
+the same 678 development origins. These minimum-budget smoke runs are not
+evidence for/against convergence of the larger networks; the seed forecasts
+and their parameter counts are only proof of working real-data entrypoints.
+The ESN RNG differs from the original NumPy algorithm, so individual random
+reservoir scores need not coincide.
+
+```sh
+./run-forecast reservoir --dataset monthly --horizon 1 --width 64 --seed 7 --legacy-split yes
+./run-forecast evolve --dataset weekly --run results/example-source --population 2 --max-width 6 --epochs 1 --generations 1 --seconds 120
+./run-forecast lineage --run results/example-lineage --source results/example-source/checkpoint.sexp --population 2 --epochs 1 --trials 3 --seconds 120
+./run-forecast lineage --run results/example-lineage --source results/example-source/checkpoint.sexp --population 2 --epochs 1 --trials 1 --seconds 120
+```
+
+No background forecast training was launched. The Lisp core no longer requires
+a Python runtime for any learner, baseline or frozen-parent migration. The
+optional ESN benchmark needs a LAPACKE-capable native numerical library.
